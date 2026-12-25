@@ -10,6 +10,8 @@ const attr = (html, selector) => html.match(new RegExp(`<${selector}[^>]*(?:cont
 
 const pages = {
   'index.html': { url: 'https://brenocs.dev.br/', lang: 'pt-BR', image: 'index', alternates: true },
+  'pt/index.html': { url: 'https://brenocs.dev.br/', lang: 'pt-BR', image: 'index', alternates: true },
+  'pt/games/sudoku/index.html': { url: 'https://brenocs.dev.br/games/sudoku/', lang: 'pt-BR', image: 'games/sudoku', alternates: true },
   'en/index.html': { url: 'https://brenocs.dev.br/en/', lang: 'en', image: 'en', alternates: true },
   'pt/services/landing-pages/index.html': { url: 'https://brenocs.dev.br/pt/services/landing-pages/', lang: 'pt-BR', image: 'pt/services/landing-pages', alternates: true },
   'en/games/sudoku/index.html': { url: 'https://brenocs.dev.br/en/games/sudoku/', lang: 'en', image: 'en/games/sudoku', alternates: true },
@@ -46,17 +48,21 @@ test('every page has one canonical, its language, social tags and its own card',
 test('translated pages list both languages and x-default', () => {
   assert.equal(count(read('pt/services/index.html'), /hreflang=/g), 3, 'pt, en and x-default only');
   const html = read('pt/services/index.html');
-  for (const lang of ['pt-BR', 'en']) {
-    assert.match(html, new RegExp(`hreflang="${lang}" href="https://brenocs.dev.br/${lang.slice(0, 2)}/services/"`), lang);
-  }
+  assert.match(html, /hreflang="pt-BR" href="https:\/\/brenocs.dev.br\/services\/"/);
+  assert.match(html, /hreflang="en" href="https:\/\/brenocs.dev.br\/en\/services\/"/);
   assert.match(html, /hreflang="x-default" href="https:\/\/brenocs.dev.br\/services\/"/);
   assert.match(read('index.html'), /hreflang="x-default" href="https:\/\/brenocs.dev.br\/"/);
 });
 
 test('titles are specific to each page and language', () => {
-  const titles = Object.keys(pages).map(file => read(file).match(/<title>([^<]+)<\/title>/)[1]);
-  assert.equal(new Set(titles.filter((_, index) => index !== 5)).size, titles.length - 1);
+  // Copies share the canonical URL, and the title, of the page they repeat.
+  const titles = new Map(Object.entries(pages).map(([file, { url }]) => [url, read(file).match(/<title>([^<]+)<\/title>/)[1]]));
+  assert.equal(new Set(titles.values()).size, titles.size);
   assert.match(read('pt/services/landing-pages/index.html'), /<title>Criação de landing pages[^<]+\| Breno Carvalho<\/title>/);
+});
+
+test('the home page has one h1 in every language', () => {
+  for (const file of ['index.html', 'pt/index.html', 'en/index.html']) assert.equal(count(read(file), /<h1[ >]/g), 1, file);
 });
 
 test('sitemap lists canonical URLs only and robots.txt points to it', () => {
@@ -64,6 +70,9 @@ test('sitemap lists canonical URLs only and robots.txt points to it', () => {
   assert.ok(xml.includes('<loc>https://brenocs.dev.br/</loc>'));
   assert.ok(xml.includes('<loc>https://brenocs.dev.br/para/advogado/</loc>'));
   assert.ok(!xml.includes('/en/para/'));
+  for (const copy of ['pt/', 'pt/games/', 'pt/games/sudoku/', 'pt/services/', 'pt/tools/']) {
+    assert.ok(!xml.includes(`<loc>https://brenocs.dev.br/${copy}</loc>`), `${copy}: copy of the unprefixed page`);
+  }
   assert.ok(!xml.includes('<loc>https://brenocs.dev.br/services/landing-pages/</loc>'), 'redirect page');
   assert.match(read('robots.txt'), /Sitemap: https:\/\/brenocs\.dev\.br\/sitemap\.xml/);
 });

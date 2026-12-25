@@ -18,7 +18,7 @@ const LOCALES: Record<string, { html: string; og: string }> = {
 
 /**
  * Sections that also exist without a language prefix (`/`, `/games`, `/tools`, `/para`, `/regioes`, `/services`).
- * Those URLs adapt to the visitor's language and are the `x-default` of each page.
+ * Those URLs are the Portuguese version and the canonical of their `/pt` copy.
  */
 const UNPREFIXED = /^\/(?:(?:games|tools|para|regioes)(?:\/.*)?|services)?$/;
 
@@ -44,6 +44,13 @@ export interface PageSeo {
    * title and description (see `scripts/generate-og-images.mjs`).
    */
   readonly image?: string;
+}
+
+/** Path of a page in a language, without the `/pt` prefix where the Portuguese page has an unprefixed URL. */
+export function localizedPath(language: string, path: string): string {
+  const clean = normalize(path);
+  if (language === DEFAULT_LANGUAGE && UNPREFIXED.test(clean)) return clean;
+  return clean === '/' ? `/${language}` : `/${language}${clean}`;
 }
 
 /** `/services/` → `https://brenocs.dev.br/services/`. Pages are served as `<path>/index.html`, so URLs end in `/`. */
@@ -88,7 +95,7 @@ export function usePageSeo(details: () => PageSeo): void {
     const path = normalize(page.path);
     // Same language prefix as the page itself, so a page and its breadcrumbs agree.
     const localize = (target: string) =>
-      absoluteUrl(page.fixedLanguage || !prefixed ? target : `/${urlLanguage}${normalize(target)}`);
+      absoluteUrl(page.fixedLanguage ? target : localizedPath(language, target));
     const canonical = page.fixedLanguage ? absoluteUrl(path) : localize(path);
     const image = page.image ?? shareImageUrl(new URL(canonical).pathname);
 
@@ -147,12 +154,10 @@ function normalize(path: string): string {
 }
 
 function alternates(path: string): [hreflang: string, href: string][] {
-  const suffix = path === '/' ? '' : path;
   const languages = Object.keys(translations).map(
-    (lang): [string, string] => [LOCALES[lang]?.html ?? lang, absoluteUrl(`/${lang}${suffix}`)],
+    (lang): [string, string] => [LOCALES[lang]?.html ?? lang, absoluteUrl(localizedPath(lang, path))],
   );
-  const fallback = UNPREFIXED.test(path) ? path : `/${DEFAULT_LANGUAGE}${suffix}`;
-  return [...languages, ['x-default', absoluteUrl(fallback)]];
+  return [...languages, ['x-default', absoluteUrl(localizedPath(DEFAULT_LANGUAGE, path))]];
 }
 
 function setLink(document: Document, rel: string, href: string): void {
