@@ -27,15 +27,8 @@ export class TranslationInitializer {
     if (possiblyLangName && possiblyLangName in translations) {
       this._currentLang = possiblyLangName;
     }
-    return this._currentLang ?? this.systemLang;
-  }
-
-  get systemLang(): string {
-    if (!('navigator' in (globalThis['window'] ?? {}))) {
-      return 'pt';
-    }
-    // Only Portuguese and English exist: any other browser language reads the English site.
-    const lang = navigator.language.split('-')[0];
-    return lang in translations ? lang : 'en';
+    // URLs without a language prefix are the Portuguese pages, whatever the browser's language: crawlers
+    // render with an English browser and must see the language that the static HTML declares.
+    return this._currentLang ?? 'pt';
   }
 }
